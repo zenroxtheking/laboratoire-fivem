@@ -30,7 +30,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 .online{margin-top:10px;font-size:14px;color:var(--muted)}.online b{color:var(--ink)}.online .pill{display:inline-block;background:var(--t0bg);color:var(--green);border-radius:20px;padding:2px 10px;margin:3px 4px 0 0;font-weight:650;font-size:13px}
 </style></head>
 <body>
-<header><h1>Carnet d’équipe RP</h1><p id="subtitle">Suivi des opérations, des quantités et du journal de l’équipe.</p><span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Saisie</span></span><div class="online" id="online" aria-live="polite"></div></header>
+<header><h1>Carnet d’équipe RP</h1><p id="subtitle">Suivi des opérations, des quantités et du journal de l’équipe.</p><span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Saisie</span></span><div class="online" id="online" aria-live="polite"></div><div class="msg" id="meBar" hidden style="margin-top:8px">Connecté en tant que <b id="meName"></b> · <button class="link" id="leaveBtn" type="button">Me déconnecter</button></div></header>
 <main>
 
 <!-- ======== CONNEXION ADMIN ======== -->
@@ -53,6 +53,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button></nav>
 </div>
 
+<!-- ======== MISE EN LIGNE ======== -->
+<section id="joinView" class="card"><h2>Se mettre en ligne</h2>
+<form id="joinForm" autocomplete="off"><label for="joinName">Ton nom</label>
+<input id="joinName" placeholder="Ex. Mike / LH ou Fares" maxlength="60" required>
+<button class="primary" type="submit">Me mettre en ligne</button><div class="msg" id="joinMsg" role="status"></div></form>
+<p class="msg" style="margin-top:12px">Tu apparais dans la liste « En ligne » et ton nom est utilisé pour toutes tes saisies.</p>
+</section>
+
 <!-- ======== SAISIE (membres + admin) ======== -->
 <section id="saisie" class="card">
 <h2>Nouvelle saisie</h2>
@@ -62,7 +70,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <div><label for="place">Emplacement</label><input id="place" placeholder="Ex. Zone A, casier 2" maxlength="120"></div>
 <div class="wide"><label for="kind">Nom de l’opération / variété (facultatif)</label><input id="kind" placeholder="Ex. Lot Alpha" maxlength="120"></div>
 <div class="wide"><label for="note">Remarque</label><textarea id="note" placeholder="Informations utiles pour l’équipe…" maxlength="500"></textarea></div>
-<div class="wide"><label for="who">Saisi par</label><input id="who" placeholder="Ex. Mike / LH ou Fares" required maxlength="60"></div>
 </div><p class="msg" style="margin:10px 0 0">La date et l’heure sont enregistrées automatiquement.</p>
 <button class="primary" id="submit" type="submit">Enregistrer</button><div class="msg" id="msg" role="status"></div></form>
 </section>
@@ -82,7 +89,7 @@ const SUPABASE_URL='https://cgbyujuqdcydnevlwdjk.supabase.co';
 const SUPABASE_KEY='sb_publishable_5oAP5wg8bcV8Zzi_6ILpmA_opN4Bbtt';
 const names=['Plantation','Séchage','Pochons'];
 const API=SUPABASE_URL+'/rest/v1/entries';
-let stage=0,filter='all',data=[],token=null,pendingDel=null,pendingTimer=null,poll=null;
+let me=null,curTab='saisie',stage=0,filter='all',data=[],token=null,pendingDel=null,pendingTimer=null,poll=null;
 const $=id=>document.getElementById(id);
 const baseH=()=>{const h={apikey:SUPABASE_KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;return h};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -95,18 +102,26 @@ function show(id,v){$(id).hidden=!v}
 function applyMode(){
  const admin=!!token;
  show('adminTop',admin);show('logoutBtn',admin);show('adminLink',!admin);
- show('loginView',false);show('saisie',true);show('journal',false);
+ show('loginView',false);curTab='saisie';
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='saisie'));
  $('subtitle').textContent=admin?'Espace admin — suivi des opérations, des quantités et du journal.':'Remplis ta saisie, elle est enregistrée automatiquement.';
  setBadge(admin?'live':'local',admin?'Admin connecté — données en direct':'Saisie');
  clearInterval(poll);
  if(admin){load();poll=setInterval(()=>{if(!document.hidden)load()},5000)}
+ refreshView();
+}
+function refreshView(){
+ const joined=!!me,adminOn=!!token,loginOpen=!$('loginView').hidden;
+ show('joinView',!joined&&!loginOpen&&(!adminOn||curTab==='saisie'));
+ show('saisie',joined&&!loginOpen&&(!adminOn||curTab==='saisie'));
+ show('journal',adminOn&&!loginOpen&&curTab==='journal');
+ show('meBar',joined);$('meName').textContent=me||'';
 }
 function logout(msg){token=null;data=[];try{sessionStorage.removeItem('carnetToken')}catch(_){}applyMode();if(msg)flash($('msg'),msg,true)}
 
 /* ---------- admin : connexion ---------- */
-$('adminLink').onclick=()=>{show('saisie',false);show('loginView',true);show('adminLink',false);$('email').focus()};
-$('backBtn').onclick=()=>{show('loginView',false);show('saisie',true);show('adminLink',true);flash($('loginMsg'),'')};
+$('adminLink').onclick=()=>{show('loginView',true);show('adminLink',false);refreshView();$('email').focus()};
+$('backBtn').onclick=()=>{show('loginView',false);show('adminLink',true);flash($('loginMsg'),'');refreshView()};
 $('logoutBtn').onclick=()=>logout();
 $('loginForm').onsubmit=async e=>{
  e.preventDefault();$('loginBtn').disabled=true;flash($('loginMsg'),'Connexion…');
@@ -148,21 +163,21 @@ function render(){
 
 /* ---------- interface ---------- */
 $('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stage=Number(b.dataset.stage);document.querySelectorAll('#stages button').forEach(x=>x.classList.toggle('active',x===b))});
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));show('saisie',b.dataset.tab==='saisie');show('journal',b.dataset.tab==='journal')});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));curTab=b.dataset.tab;refreshView()});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));render()});
 
 /* ---------- saisie (tout le monde) ---------- */
 $('form').onsubmit=async e=>{
  e.preventDefault();
- const who=$('who').value.trim();
+ if(!me){flash($('msg'),'Mets-toi d’abord en ligne.',true);return}
+ const who=me;
  const entry={stage,qty:Number($('qty').value),place:$('place').value.trim(),kind:$('kind').value.trim(),note:$('note').value.trim(),who};
  $('submit').disabled=true;
  try{
   const r=await fetch(API,{method:'POST',headers:{...baseH(),Prefer:'return=minimal'},body:JSON.stringify(entry)});
   if(r.status===401&&token){logout('Session expirée, reconnecte-toi.');$('submit').disabled=false;return}
   if(!r.ok)throw new Error(r.status);
-  $('form').reset();$('who').value=who;
-  try{localStorage.setItem('carnetRP_who',who)}catch(_){}
+  $('form').reset();
   flash($('msg'),'✔ Saisie enregistrée ('+names[stage]+', '+fmt(entry.qty)+').');
   if(token)load();
  }catch(err){flash($('msg'),'Enregistrement impossible. Réessaie dans un instant.',true)}
@@ -191,14 +206,14 @@ $('export').onclick=()=>{
 };
 
 /* ---------- démarrage ---------- */
-try{const w=localStorage.getItem('carnetRP_who');if(w)$('who').value=w}catch(_){}
+try{const w=localStorage.getItem('carnetRP_who');if(w)$('joinName').value=w}catch(_){}
 try{token=sessionStorage.getItem('carnetToken')}catch(_){}
 applyMode();
 
 /* ---------- présence : qui utilise le carnet en ce moment ---------- */
 async function rpc(fn,body){return fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:baseH(),body:JSON.stringify(body||{})})}
 async function ping(){
- const n=$('who').value.trim();
+ const n=me||'';
  if(!n||document.hidden)return;
  try{await rpc('ping',{p_name:n})}catch(_){}
 }
@@ -213,8 +228,19 @@ async function refreshOnline(){
   list.forEach(n=>{const p=document.createElement('span');p.className='pill';p.textContent=n;box.appendChild(p)});
  }catch(_){$('online').textContent=''}
 }
-let pingTimer=null;
-$('who').addEventListener('input',()=>{clearTimeout(pingTimer);pingTimer=setTimeout(async()=>{await ping();refreshOnline()},900)});
+$('joinForm').onsubmit=async e=>{
+ e.preventDefault();
+ const n=$('joinName').value.trim();
+ if(!n){flash($('joinMsg'),'Écris ton nom.',true);return}
+ me=n;try{localStorage.setItem('carnetRP_who',n)}catch(_){}
+ flash($('joinMsg'),'');refreshView();await ping();refreshOnline();
+};
+$('leaveBtn').onclick=async()=>{
+ const n=me;me=null;refreshView();
+ try{await rpc('leave',{p_name:n})}catch(_){}
+ refreshOnline();
+};
+window.addEventListener('pagehide',()=>{if(me){try{fetch(SUPABASE_URL+'/rest/v1/rpc/leave',{method:'POST',headers:baseH(),body:JSON.stringify({p_name:me}),keepalive:true})}catch(_){}}});
 async function presenceTick(){await ping();refreshOnline()}
 presenceTick();setInterval(presenceTick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)presenceTick()});
