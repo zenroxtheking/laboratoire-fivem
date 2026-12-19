@@ -53,6 +53,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button></nav>
 </div>
 
+<!-- ======== TOTAL POCHONS (visible par tous les non-admin) ======== -->
+<section id="pubStat" class="card" style="padding:16px 20px"><div class="num" id="pubTotal">0</div><div class="label">Pochons au total</div><div class="sub" id="pubSub">0 saisie(s)</div></section>
+
 <!-- ======== MISE EN LIGNE ======== -->
 <section id="joinView" class="card"><h2>Se mettre en ligne</h2>
 <form id="joinForm" autocomplete="off"><label for="joinName">Ton nom</label>
@@ -116,6 +119,7 @@ function refreshView(){
  show('saisie',joined&&!loginOpen&&(!adminOn||curTab==='saisie'));
  show('journal',adminOn&&!loginOpen&&curTab==='journal');
  show('meBar',joined);$('meName').textContent=me||'';
+ show('pubStat',!adminOn&&!loginOpen);
 }
 function logout(msg){token=null;data=[];try{sessionStorage.removeItem('carnetToken')}catch(_){}applyMode();if(msg)flash($('msg'),msg,true)}
 
@@ -179,7 +183,7 @@ $('form').onsubmit=async e=>{
   if(!r.ok)throw new Error(r.status);
   $('form').reset();
   flash($('msg'),'✔ Saisie enregistrée ('+names[stage]+', '+fmt(entry.qty)+').');
-  if(token)load();
+  if(token)load();refreshPochons();
  }catch(err){flash($('msg'),'Enregistrement impossible. Réessaie dans un instant.',true)}
  $('submit').disabled=false;
 };
@@ -241,7 +245,16 @@ $('leaveBtn').onclick=async()=>{
  refreshOnline();
 };
 window.addEventListener('pagehide',()=>{if(me){try{fetch(SUPABASE_URL+'/rest/v1/rpc/leave',{method:'POST',headers:baseH(),body:JSON.stringify({p_name:me}),keepalive:true})}catch(_){}}});
-async function presenceTick(){await ping();refreshOnline()}
+async function refreshPochons(){
+ try{
+  const r=await rpc('pochons_total');
+  if(!r.ok)throw new Error(r.status);
+  const j=await r.json();const row=Array.isArray(j)?j[0]:j;
+  $('pubTotal').textContent=fmt(row&&row.total);
+  $('pubSub').textContent=Number(row&&row.nb||0)+' saisie(s)';
+ }catch(_){}
+}
+async function presenceTick(){await ping();refreshOnline();refreshPochons()}
 presenceTick();setInterval(presenceTick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)presenceTick()});
 </script></body></html>
