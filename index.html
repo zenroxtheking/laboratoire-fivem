@@ -69,9 +69,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <h2>Nouvelle saisie</h2>
 <div class="stage" id="stages"><button class="active" data-stage="0">Plantation</button><button data-stage="1">Séchage</button><button data-stage="2">Pochons</button></div>
 <form id="form" autocomplete="off"><div class="grid">
-<div><label for="qty">Quantité</label><input id="qty" type="number" min="0" step="any" placeholder="Ex. 100" required></div>
-<div><label for="place">Emplacement</label><input id="place" placeholder="Ex. Zone A, casier 2" maxlength="120"></div>
-<div class="wide"><label for="kind">Nom de l’opération / variété (facultatif)</label><input id="kind" placeholder="Ex. Lot Alpha" maxlength="120"></div>
+<div class="wide"><label for="qty">Quantité</label><input id="qty" type="number" min="0" step="any" placeholder="Ex. 100" required></div>
 <div class="wide"><label for="note">Remarque</label><textarea id="note" placeholder="Informations utiles pour l’équipe…" maxlength="500"></textarea></div>
 </div><p class="msg" style="margin:10px 0 0">La date et l’heure sont enregistrées automatiquement.</p>
 <button class="primary" id="submit" type="submit">Enregistrer</button><div class="msg" id="msg" role="status"></div></form>
@@ -161,7 +159,7 @@ function render(){
   const del=pendingDel===x.id
    ?`<span><button class="delete" data-confirm="${esc(x.id)}">Confirmer la suppression</button> · <button class="delete" data-cancel="1">Annuler</button></span>`
    :`<button class="delete" data-del="${esc(x.id)}">Supprimer</button>`;
-  return `<article class="entry"><div class="entrytop"><span>${esc(when)} <span class="tag t${x.stage}">${esc(names[x.stage]||'')}</span></span>${del}</div><strong>${esc(fmt(x.qty))} — ${esc(x.kind||'Saisie '+(names[x.stage]||''))}</strong><div>${esc(x.place||'Emplacement non précisé')}</div><small>par ${esc(x.who||'?')}${x.note?' · '+esc(x.note):''}</small></article>`}).join('')
+  return `<article class="entry"><div class="entrytop"><span>${esc(when)} <span class="tag t${x.stage}">${esc(names[x.stage]||'')}</span></span>${del}</div><strong>${esc(fmt(x.qty))} — ${esc(names[x.stage]||'')}</strong><small>par ${esc(x.who||'?')}${x.note?' · '+esc(x.note):''}</small></article>`}).join('')
   :'<p class="empty">Aucune saisie pour le moment.</p>';
 }
 
@@ -175,7 +173,7 @@ $('form').onsubmit=async e=>{
  e.preventDefault();
  if(!me){flash($('msg'),'Mets-toi d’abord en ligne.',true);return}
  const who=me;
- const entry={stage,qty:Number($('qty').value),place:$('place').value.trim(),kind:$('kind').value.trim(),note:$('note').value.trim(),who};
+ const entry={stage,qty:Number($('qty').value),note:$('note').value.trim(),who};
  $('submit').disabled=true;
  try{
   const r=await fetch(API,{method:'POST',headers:{...baseH(),Prefer:'return=minimal'},body:JSON.stringify(entry)});
@@ -204,7 +202,7 @@ $('entries').onclick=async e=>{
  }
 };
 $('export').onclick=()=>{
- const rows=[['Date','Heure','Etape','Quantité','Emplacement','Opération','Remarque','Saisi par'],...data.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).map(x=>[x.date,x.time,names[x.stage],x.qty,x.place,x.kind,x.note,x.who])];
+ const rows=[['Date','Heure','Etape','Quantité','Remarque','Saisi par'],...data.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).map(x=>[x.date,x.time,names[x.stage],x.qty,x.note,x.who])];
  const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='journal-rp.csv';a.click();URL.revokeObjectURL(a.href);
 };
