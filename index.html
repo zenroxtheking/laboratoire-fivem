@@ -40,6 +40,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .sumbox{white-space:pre-wrap;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:12px;font-size:14px}
 .dtable{width:100%;border-collapse:collapse;font-size:14px}.dtable th,.dtable td{padding:7px 6px;border-top:1px solid var(--line);text-align:right}.dtable th:first-child,.dtable td:first-child{text-align:left}.dtable th{color:var(--muted);font-weight:600;border-top:0}
+.cmp{font-size:12px;font-weight:700;margin-left:6px}.cmp.up{color:#1f8a52}.cmp.down{color:#c0392b}.cmp.flat{color:var(--muted)}
 </style></head>
 <body>
 <header><h1>Gestion drogue</h1><p id="subtitle">Remplis ta saisie, on voit tout ce que tu écris.</p><span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Saisie</span></span><div class="online" id="online" aria-live="polite"></div><div class="msg" id="meBar" hidden style="margin-top:8px">Connecté en tant que <b id="meName"></b> · <button class="link" id="leaveBtn" type="button">Me déconnecter</button></div></header>
@@ -61,22 +62,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
  <div class="stat"><div class="num" id="s0">0</div><div class="label">Plantation</div><div class="sub" id="s0sub">0 saisie(s)</div></div>
  <div class="stat"><div class="num" id="s2">0</div><div class="label">Pochons</div><div class="sub" id="s2sub">0 saisie(s)</div></div>
 </section>
-<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button><button class="tab" data-tab="rank">Classement</button><button class="tab" data-tab="week">Semaine</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button><button class="tab" data-tab="rank">Classement</button><button class="tab" data-tab="week">Semaine</button><button class="tab" data-tab="hist">Historique</button></nav>
 </div>
 
 <!-- ======== TOTAL POCHONS (visible par tous les non-admin) ======== -->
 <section id="pubStat" class="card" style="padding:16px 20px"><div class="num" id="pubTotal">0</div><div class="label">Pochons au total</div><div class="sub" id="pubSub">0 saisie(s)</div></section>
 
 <!-- ======== CLASSEMENT DE LA SEMAINE (non-admin) ======== -->
-<section id="pubRank" class="card" style="padding:16px 20px"><h2 style="font-size:18px;margin:0 0 10px">Classement de la semaine</h2><div id="pubRankList" class="msg" style="margin:0">Chargement…</div></section>
+<section id="pubRank" class="card" style="padding:16px 20px"><h2 style="font-size:18px;margin:0 0 10px">Classement de la semaine (pochons)</h2><div id="pubRankList" class="msg" style="margin:0">Chargement…</div></section>
 
 <!-- ======== SEMAINE : totaux, graphique par jour, résumé ======== -->
 <section id="weekCard" class="card" hidden>
 <h2>Semaine en cours</h2>
-<div class="wtot"><div><div class="num" id="wPlant">0</div><div class="label">Plantation</div></div><div><div class="num" id="wPoch">0</div><div class="label">Pochons</div></div></div>
-<div class="legend"><span><i style="background:var(--green)"></i>Plantation</span><span><i style="background:var(--blue)"></i>Pochons</span></div>
+<div class="wtot"><div><div class="num" id="wPlant">0</div><div class="label">Plantation</div><div class="sub" id="wPlantCmp"></div></div><div><div class="num" id="wPoch">0</div><div class="label">Pochons</div><div class="sub" id="wPochCmp"></div></div></div>
+<div class="legend"><span><i style="background:var(--green)"></i>Plantation</span><span><i style="background:var(--blue)"></i>Pochons</span><span><i style="border:1.5px dashed var(--muted);background:transparent"></i>Même jour, semaine d’avant</span></div>
 <div id="wChart" style="overflow-x:auto"></div>
-<h2 style="font-size:17px;margin:18px 0 8px">Par drogue</h2><div id="wDrugs"></div>
+<h2 style="font-size:17px;margin:18px 0 8px">Par drogue (comparé à la semaine d’avant)</h2><div id="wDrugs"></div>
 <h2 style="font-size:17px;margin:18px 0 8px">Résumé de la semaine</h2><div id="wSummary" class="sumbox">Chargement…</div>
 <button class="secondary" id="wCopy" type="button" style="margin-top:10px">Copier le résumé</button><div class="msg" id="wMsg" role="status"></div>
 </section>
@@ -114,9 +115,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <div class="msg" id="msg2" role="status"></div>
 </section>
 
+<!-- ======== HISTORIQUE DES MODIFICATIONS (admin) ======== -->
+<section id="histView" class="card" hidden><h2>Historique des modifications</h2>
+<p class="msg" style="margin:-8px 0 12px">Chaque modification ou suppression d’une saisie est enregistrée ici : quand, par qui, avant et après.</p>
+<div id="histList">Chargement…</div></section>
+
 <!-- ======== CLASSEMENT (admin) ======== -->
-<section id="rankView" class="card" hidden><h2>Classement de la semaine</h2>
-<p class="msg" style="margin:-8px 0 12px">Les 7 derniers jours, par personne qui a saisi.</p>
+<section id="rankView" class="card" hidden><h2>Classement de la semaine (pochons)</h2>
+<p class="msg" style="margin:-8px 0 12px">Les 7 derniers jours, pochons par personne qui a saisi.</p>
 <div id="rankList"></div></section>
 
 <div style="text-align:center;margin:6px 0 14px"><button class="link" id="adminLink" type="button">Espace admin</button><button class="link" id="logoutBtn" type="button" hidden>Se déconnecter</button></div>
@@ -147,7 +153,7 @@ function applyMode(){
  $('subtitle').textContent=admin?'Espace admin — suivi des opérations, des quantités et du journal.':'Remplis ta saisie, on voit tout ce que tu écris.';
  setBadge(admin?'live':'local',admin?'Admin connecté — données en direct':'Saisie');
  clearInterval(poll);
- if(admin){load();poll=setInterval(()=>{if(!document.hidden)load()},5000)}
+ if(admin){load();refreshWeek();poll=setInterval(()=>{if(!document.hidden){load();if(curTab==='week')refreshWeek();if(curTab==='hist')loadHistory()}},5000)}
  refreshView();
 }
 function refreshView(){
@@ -159,7 +165,8 @@ function refreshView(){
  show('pubStat',!adminOn&&!loginOpen);
  show('pubRank',!adminOn&&!loginOpen);
  show('rankView',adminOn&&!loginOpen&&curTab==='rank');
- show('weekCard',!loginOpen&&(!adminOn||curTab==='week'));
+ show('weekCard',adminOn&&!loginOpen&&curTab==='week');
+ show('histView',adminOn&&!loginOpen&&curTab==='hist');
 }
 function logout(msg){token=null;data=[];try{sessionStorage.removeItem('carnetToken')}catch(_){}applyMode();if(msg)flash($('msg'),msg,true)}
 
@@ -229,14 +236,13 @@ function rebuildPersonOptions(){
 }
 function renderRank(){
  const rows={};
- data.forEach(x=>{if(x.stage!==0&&x.stage!==2)return;if(!inPeriod(x,rankPeriod))return;
-  const n=String(x.who||'?').trim()||'?';rows[n]=rows[n]||{p:0,k:0};
-  if(x.stage===0)rows[n].p+=Number(x.qty)||0;else rows[n].k+=Number(x.qty)||0});
- const arr=Object.entries(rows).sort((a,b)=>(b[1].p+b[1].k)-(a[1].p+a[1].k));
+ data.forEach(x=>{if(x.stage!==2||!inWeek(x))return;
+  const n=String(x.who||'?').trim()||'?';rows[n]=(rows[n]||0)+(Number(x.qty)||0)});
+ const arr=Object.entries(rows).sort((a,b)=>b[1]-a[1]);
  const box=$('rankList');box.textContent='';
- if(!arr.length){box.textContent='Aucune saisie sur cette période.';return}
+ if(!arr.length){box.textContent='Aucun pochon saisi cette semaine.';return}
  arr.forEach(([n,v],i)=>{const d=document.createElement('div');d.className='rankrow';
-  d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+n+' — '+fmt(v.p+v.k)+' (Plantation '+fmt(v.p)+' · Pochons '+fmt(v.k)+')';box.appendChild(d)});
+  d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+n+' — '+fmt(v)+' pochons';box.appendChild(d)});
 }
 $('fDrug').onchange=e=>{fDrug=e.target.value;render()};
 $('fPerson').onchange=e=>{fPerson=e.target.value;render()};
@@ -244,7 +250,7 @@ $('fPeriod').onchange=e=>{fPeriod=e.target.value;render()};
 
 /* ---------- interface ---------- */
 $('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stage=Number(b.dataset.stage);document.querySelectorAll('#stages button').forEach(x=>x.classList.toggle('active',x===b))});
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));curTab=b.dataset.tab;refreshView()});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));curTab=b.dataset.tab;refreshView();if(curTab==='week')refreshWeek();if(curTab==='hist')loadHistory()});
 document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));render()});
 
 /* ---------- saisie (tout le monde) ---------- */
@@ -260,7 +266,7 @@ $('form').onsubmit=async e=>{
   if(!r.ok)throw new Error(r.status);
   $('form').reset();peopleSel=new Set([me]);buildPeople(lastOnline);
   flash($('msg'),'✔ Saisie enregistrée ('+names[stage]+', '+fmt(entry.qty)+').');
-  if(token)load();refreshPochons();refreshRank();refreshWeek();
+  if(token)load();refreshPochons();refreshRank();if(token)refreshWeek();
  }catch(err){flash($('msg'),'Enregistrement impossible. Réessaie dans un instant.',true)}
  $('submit').disabled=false;
 };
@@ -365,54 +371,76 @@ async function refreshRank(){
   const arr=await r.json();const box=$('pubRankList');box.textContent='';
   if(!arr.length){box.textContent='Pas encore de saisie cette semaine.';return}
   arr.slice(0,5).forEach((x,i)=>{const d=document.createElement('div');d.className='rankrow';
-   d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+x.name+' — '+fmt(Number(x.plantation)+Number(x.pochons))+' (Plantation '+fmt(x.plantation)+' · Pochons '+fmt(x.pochons)+')';box.appendChild(d)});
+   d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+x.name+' — '+fmt(x.pochons)+' pochons';box.appendChild(d)});
  }catch(_){$('pubRankList').textContent=''}
 }
 let weekRows=[],weekRank=[];
 async function refreshWeek(){
+ if(!token)return;
  try{
   const [a,b]=await Promise.all([rpc('resume_semaine'),rpc('classement')]);
   if(!a.ok)throw new Error(a.status);
   weekRows=await a.json();weekRank=b.ok?await b.json():[];renderWeek();
- }catch(_){$('wSummary').textContent='Résumé indisponible pour le moment.'}
+ }catch(_){$('wSummary').textContent='Résumé indisponible : lance le SQL dans Supabase.'}
 }
-function weekDays(){
+function weekDays14(){
  const t=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}).split('-').map(Number);
  const out=[];
- for(let i=6;i>=0;i--){const dt=new Date(Date.UTC(t[0],t[1]-1,t[2]-i,12));
+ for(let i=13;i>=0;i--){const dt=new Date(Date.UTC(t[0],t[1]-1,t[2]-i,12));
   out.push({key:dt.toISOString().slice(0,10),label:dt.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',timeZone:'UTC'}),p:0,k:0})}
  return out;
 }
+function inWeek(x){return String(x.date||'')>=weekDays14()[7].key}
+function cmpHtml(cur,prev){
+ if(!prev)return cur>0?'<span class="cmp up">▲ nouveau</span>':'<span class="cmp flat">—</span>';
+ const pct=Math.round((cur-prev)/prev*100);
+ if(pct===0)return '<span class="cmp flat">= pareil</span>';
+ return pct>0?`<span class="cmp up">▲ +${pct} %</span>`:`<span class="cmp down">▼ ${pct} %</span>`;
+}
+function cmpText(cur,prev){
+ if(!prev)return cur>0?'▲ nouveau':'—';
+ const pct=Math.round((cur-prev)/prev*100);
+ return pct===0?'= pareil':(pct>0?'▲ +'+pct+' %':'▼ '+pct+' %');
+}
 let weekSummaryText='';
 function renderWeek(){
- const days=weekDays(),idx={};days.forEach(d=>idx[d.key]=d);
- const drugs={};let tp=0,tk=0;
+ const all=weekDays14(),prevDays=all.slice(0,7),days=all.slice(7);
+ const idx={};all.forEach(d=>idx[d.key]=d);
+ const curKeys=new Set(days.map(d=>d.key));
+ const drugs={},drugsPrev={};let tp=0,tk=0,pp=0,pk=0;
  weekRows.forEach(r=>{const q=Number(r.qty)||0,st=Number(r.stage),dr=r.drug||'Autre';
   const d=idx[r.jour];if(!d)return;
-  drugs[dr]=drugs[dr]||{p:0,k:0};
-  if(st===0){d.p+=q;drugs[dr].p+=q;tp+=q}else if(st===2){d.k+=q;drugs[dr].k+=q;tk+=q}});
+  const isCur=curKeys.has(r.jour),tgt=isCur?drugs:drugsPrev;
+  tgt[dr]=tgt[dr]||{p:0,k:0};
+  if(st===0){d.p+=q;tgt[dr].p+=q;if(isCur)tp+=q;else pp+=q}
+  else if(st===2){d.k+=q;tgt[dr].k+=q;if(isCur)tk+=q;else pk+=q}});
  $('wPlant').textContent=fmt(tp);$('wPoch').textContent=fmt(tk);
- // graphique
- const max=Math.max(0,...days.map(d=>Math.max(d.p,d.k)));
- if(!max){$('wChart').innerHTML='<p class="empty">Pas encore de saisie cette semaine.</p>'}
+ $('wPlantCmp').innerHTML=cmpHtml(tp,pp)+' <span style="color:var(--muted)">(semaine d’avant : '+esc(fmt(pp))+')</span>';
+ $('wPochCmp').innerHTML=cmpHtml(tk,pk)+' <span style="color:var(--muted)">(semaine d’avant : '+esc(fmt(pk))+')</span>';
+ // graphique : barres de la semaine + contours de la semaine d'avant
+ const max=Math.max(0,...all.map(d=>Math.max(d.p,d.k)));
+ if(!max){$('wChart').innerHTML='<p class="empty">Pas encore de saisie sur ces deux semaines.</p>'}
  else{
   const W=640,H=250,L=10,R=10,T=26,B=44,cw=(W-L-R)/7,bw=Math.min(26,cw/2-5),ch=H-T-B;
   let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:420px;max-width:100%" role="img" aria-label="Quantités par jour">`;
   g+=`<line x1="${L}" y1="${T+ch}" x2="${W-R}" y2="${T+ch}" style="stroke:var(--line)"/>`;
   days.forEach((d,i)=>{
-   const cx=L+cw*i+cw/2;
-   [[d.p,'var(--green)',-bw-1],[d.k,'var(--blue)',1]].forEach(([v,c,off])=>{
-    const h=v/max*ch;
+   const pv=prevDays[i],cx=L+cw*i+cw/2;
+   [[d.p,pv.p,'var(--green)',-bw-1],[d.k,pv.k,'var(--blue)',1]].forEach(([v,pvv,c,off])=>{
+    const h=v/max*ch,hp=pvv/max*ch;
+    if(pvv>0)g+=`<rect x="${cx+off}" y="${T+ch-hp}" width="${bw}" height="${hp}" rx="3" style="fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3"/>`;
     g+=`<rect x="${cx+off}" y="${T+ch-h}" width="${bw}" height="${h}" rx="3" style="fill:${c}"/>`;
-    if(v>0)g+=`<text x="${cx+off+bw/2}" y="${T+ch-h-5}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${esc(fmt(v))}</text>`;
+    if(v>0)g+=`<text x="${cx+off+bw/2}" y="${T+ch-Math.max(h,hp)-5}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${esc(fmt(v))}</text>`;
    });
    g+=`<text x="${cx}" y="${T+ch+18}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${esc(d.label)}</text>`;
   });
   $('wChart').innerHTML=g+'</svg>';
  }
- // par drogue
- const names2=[...DRUGS,...Object.keys(drugs).filter(n=>!DRUGS.includes(n))];
- $('wDrugs').innerHTML='<table class="dtable"><tr><th>Drogue</th><th>Plantation</th><th>Pochons</th></tr>'+names2.map(n=>{const v=drugs[n]||{p:0,k:0};return `<tr><td>${esc(n)}</td><td>${esc(fmt(v.p))}</td><td>${esc(fmt(v.k))}</td></tr>`}).join('')+'</table>';
+ // par drogue + comparaison
+ const names2=[...DRUGS,...Object.keys({...drugs,...drugsPrev}).filter(n=>!DRUGS.includes(n))];
+ $('wDrugs').innerHTML='<table class="dtable"><tr><th>Drogue</th><th>Plantation</th><th>Pochons</th></tr>'+names2.map(n=>{
+  const v=drugs[n]||{p:0,k:0},w=drugsPrev[n]||{p:0,k:0};
+  return `<tr><td>${esc(n)}</td><td>${esc(fmt(v.p))}${cmpHtml(v.p,w.p)}</td><td>${esc(fmt(v.k))}${cmpHtml(v.k,w.k)}</td></tr>`}).join('')+'</table>';
  // résumé
  const best=days.slice().sort((a,b)=>(b.p+b.k)-(a.p+a.k))[0];
  const topDrug=Object.entries(drugs).sort((a,b)=>(b[1].p+b[1].k)-(a[1].p+a[1].k))[0];
@@ -422,18 +450,42 @@ function renderWeek(){
  if(!tp&&!tk)lines.push('Aucune saisie cette semaine.');
  else{
   lines.push('Plantation : '+fmt(tp)+' · Pochons : '+fmt(tk));
+  lines.push('Vs semaine d’avant : Plantation '+cmpText(tp,pp)+' · Pochons '+cmpText(tk,pk));
   if(best&&(best.p+best.k)>0)lines.push('Meilleur jour : '+best.label+' ('+fmt(best.p+best.k)+')');
   if(topDrug)lines.push('Drogue n°1 : '+topDrug[0]+' ('+fmt(topDrug[1].p+topDrug[1].k)+')');
-  if(topP)lines.push('Meilleure personne : '+topP.name+' ('+fmt(Number(topP.plantation)+Number(topP.pochons))+')');
+  if(topP&&Number(topP.pochons)>0)lines.push('Meilleur en pochons : '+topP.name+' ('+fmt(topP.pochons)+')');
  }
  weekSummaryText=lines.join('\n');$('wSummary').textContent=weekSummaryText;
+}
+async function loadHistory(){
+ if(!token)return;
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/entries_history?select=*&order=changed_at.desc&limit=200',{headers:baseH()});
+  if(r.status===401||r.status===403){logout('Session expirée, reconnecte-toi.');return}
+  if(!r.ok)throw new Error(r.status);
+  renderHistory(await r.json());
+ }catch(_){$('histList').textContent='Historique indisponible : lance le SQL dans Supabase.'}
+}
+function renderHistory(rows){
+ const box=$('histList');box.textContent='';
+ if(!rows.length){box.textContent='Aucune modification pour le moment.';return}
+ const L={qty:'Quantité',drug:'Drogue',people:'Personnes',stage:'Étape',who:'Saisi par'};
+ const val=(k,v)=>k==='stage'?(names[v]||v):(v===null||v===undefined||v===''?'—':(k==='qty'?fmt(v):v));
+ rows.forEach(r=>{
+  const d=document.createElement('div');d.className='rankrow';
+  const when=new Date(r.changed_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'});
+  const o=r.old_data||{},n=r.new_data||{};let txt;
+  if(r.action==='suppression')txt='Supprimé : '+fmt(o.qty)+' '+(names[o.stage]||'')+(o.drug?' ('+o.drug+')':'')+' saisi par '+(o.who||'?')+' le '+(o.date||'?')+' '+(o.time||'');
+  else{const ch=Object.keys(L).filter(k=>String(o[k]??'')!==String(n[k]??'')).map(k=>L[k]+' : '+val(k,o[k])+' → '+val(k,n[k]));
+   txt='Modifié ('+(names[o.stage]||'')+', saisi par '+(o.who||'?')+') — '+(ch.join(' · ')||'aucun changement visible')}
+  d.textContent=when+' · '+(r.changed_by||'?')+' · '+txt;box.appendChild(d)});
 }
 $('wCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText(weekSummaryText)}
  catch(_){const t=document.createElement('textarea');t.value=weekSummaryText;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(__){}t.remove()}
  flash($('wMsg'),'Résumé copié ✔')
 };
-async function presenceTick(){await ping();refreshOnline();refreshPochons();refreshRank();refreshWeek()}
+async function presenceTick(){await ping();refreshOnline();refreshPochons();refreshRank();if(token&&curTab==='week')refreshWeek()}
 presenceTick();setInterval(presenceTick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)presenceTick()});
 </script></body></html>
