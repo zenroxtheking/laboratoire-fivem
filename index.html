@@ -29,6 +29,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 @media(max-width:620px){.stats{grid-template-columns:1fr}.stat{border-right:0;border-bottom:1px solid var(--line);padding:13px 16px}.stat:last-child{border:0}form .grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:16px}}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.login{max-width:420px;margin:30px auto}.login .primary{width:100%}
 .online{margin-top:10px;font-size:14px;color:var(--muted)}.online b{color:var(--ink)}.online .pill{display:inline-block;background:var(--t0bg);color:var(--green);border-radius:20px;padding:2px 10px;margin:3px 4px 0 0;font-weight:650;font-size:13px}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}.fgrid label{margin-bottom:4px}
+.peoplebox{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--field)}
+.peoplebox label{display:inline-flex;align-items:center;gap:7px;margin:0;color:var(--ink);font-size:15px;cursor:pointer}.peoplebox input{width:auto;padding:0;margin:0}
+.rankrow{padding:10px 0;border-top:1px solid var(--line)}.rankrow:first-child{border:0}
+.editgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.editbtn{color:var(--green);text-decoration:underline;border:0;background:none;cursor:pointer;font:inherit;font-size:13px}
+@media(max-width:620px){.fgrid,.editgrid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><h1>Gestion drogue</h1><p id="subtitle">Remplis ta saisie, on voit tout ce que tu écris.</p><span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Saisie</span></span><div class="online" id="online" aria-live="polite"></div><div class="msg" id="meBar" hidden style="margin-top:8px">Connecté en tant que <b id="meName"></b> · <button class="link" id="leaveBtn" type="button">Me déconnecter</button></div></header>
@@ -50,11 +57,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
  <div class="stat"><div class="num" id="s0">0</div><div class="label">Plantation</div><div class="sub" id="s0sub">0 saisie(s)</div></div>
  <div class="stat"><div class="num" id="s2">0</div><div class="label">Pochons</div><div class="sub" id="s2sub">0 saisie(s)</div></div>
 </section>
-<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button><button class="tab" data-tab="rank">Classement</button></nav>
 </div>
 
 <!-- ======== TOTAL POCHONS (visible par tous les non-admin) ======== -->
 <section id="pubStat" class="card" style="padding:16px 20px"><div class="num" id="pubTotal">0</div><div class="label">Pochons au total</div><div class="sub" id="pubSub">0 saisie(s)</div></section>
+
+<!-- ======== CLASSEMENT DE LA SEMAINE (non-admin) ======== -->
+<section id="pubRank" class="card" style="padding:16px 20px"><h2 style="font-size:18px;margin:0 0 10px">Classement de la semaine</h2><div id="pubRankList" class="msg" style="margin:0">Chargement…</div></section>
 
 <!-- ======== MISE EN LIGNE ======== -->
 <section id="joinView" class="card"><h2>Se mettre en ligne</h2>
@@ -71,7 +81,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <form id="form" autocomplete="off"><div class="grid">
 <div class="wide"><label for="qty">Quantité</label><input id="qty" type="number" min="0" step="any" placeholder="Ex. 100" required></div>
 <div><label for="drug">Nom de la drogue</label><select id="drug" required><option value="" selected disabled>Choisir…</option><option>Soulvine</option><option>Pavot</option><option>Coke</option><option>Weed</option></select></div>
-<div><label for="people">Personnes qui ont fait</label><input id="people" placeholder="Ex. Mike, Fares" maxlength="120"></div>
+<div class="wide"><label>Personnes qui ont fait (coche les personnes en ligne)</label><div class="peoplebox" id="peopleBox"></div></div>
 </div><p class="msg" style="margin:10px 0 0">La date et l’heure sont enregistrées automatiquement.</p>
 <button class="primary" id="submit" type="submit">Enregistrer</button><div class="msg" id="msg" role="status"></div></form>
 </section>
@@ -79,9 +89,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 <!-- ======== JOURNAL (admin) ======== -->
 <section id="journal" class="card" hidden><h2>Journal des saisies</h2>
 <div class="filters"><button class="filter active" data-filter="all">Tout</button><button class="filter" data-filter="0">Plantation</button><button class="filter" data-filter="2">Pochons</button></div>
+<div class="fgrid">
+<div><label for="fDrug">Drogue</label><select id="fDrug"><option value="all">Toutes</option><option>Soulvine</option><option>Pavot</option><option>Coke</option><option>Weed</option></select></div>
+<div><label for="fPerson">Personne</label><select id="fPerson"><option value="all">Toutes</option></select></div>
+<div><label for="fPeriod">Période</label><select id="fPeriod"><option value="all">Tout</option><option value="today">Aujourd’hui</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select></div>
+</div>
+<div class="msg" id="fSummary" style="margin:0 0 6px"></div>
 <div id="entries"></div><button class="secondary" id="export">Exporter le journal (.csv)</button>
 <div class="msg" id="msg2" role="status"></div>
 </section>
+
+<!-- ======== CLASSEMENT (admin) ======== -->
+<section id="rankView" class="card" hidden><h2>Classement de la semaine</h2>
+<p class="msg" style="margin:-8px 0 12px">Les 7 derniers jours, par personne qui a saisi.</p>
+<div id="rankList"></div></section>
 
 <div style="text-align:center;margin:6px 0 14px"><button class="link" id="adminLink" type="button">Espace admin</button><button class="link" id="logoutBtn" type="button" hidden>Se déconnecter</button></div>
 <footer>Outil de suivi fictif pour serveur GTA RP.</footer>
@@ -91,6 +112,8 @@ const SUPABASE_URL='https://cgbyujuqdcydnevlwdjk.supabase.co';
 const SUPABASE_KEY='sb_publishable_5oAP5wg8bcV8Zzi_6ILpmA_opN4Bbtt';
 const names=['Plantation','Séchage','Pochons'];
 const API=SUPABASE_URL+'/rest/v1/entries';
+const DRUGS=['Soulvine','Pavot','Coke','Weed'];
+let fDrug='all',fPerson='all',fPeriod='all',rankPeriod='7',editId=null,personKey='',lastOnline=[];
 let me=null,curTab='saisie',stage=0,filter='all',data=[],token=null,pendingDel=null,pendingTimer=null,poll=null;
 const $=id=>document.getElementById(id);
 const baseH=()=>{const h={apikey:SUPABASE_KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;return h};
@@ -119,6 +142,8 @@ function refreshView(){
  show('journal',adminOn&&!loginOpen&&curTab==='journal');
  show('meBar',joined);$('meName').textContent=me||'';
  show('pubStat',!adminOn&&!loginOpen);
+ show('pubRank',!adminOn&&!loginOpen);
+ show('rankView',adminOn&&!loginOpen&&curTab==='rank');
 }
 function logout(msg){token=null;data=[];try{sessionStorage.removeItem('carnetToken')}catch(_){}applyMode();if(msg)flash($('msg'),msg,true)}
 
@@ -145,7 +170,7 @@ async function load(){
   const r=await fetch(API+'?select=*&order=ts.desc&limit=2000',{headers:baseH()});
   if(r.status===401||r.status===403){logout('Session expirée, reconnecte-toi.');return}
   if(!r.ok)throw new Error(r.status);
-  data=await r.json();if(pendingDel===null)render();
+  data=await r.json();if(pendingDel===null&&editId===null)render();
  }catch(e){setBadge('local','Connexion à la base impossible')}
 }
 function render(){
@@ -153,16 +178,53 @@ function render(){
  const lastPochon=Math.max(0,...data.filter(x=>x.stage===2).map(x=>Number(x.ts)||0));
  data.forEach(x=>{if(x.stage<0||x.stage>2)return;if(x.stage!==2&&(Number(x.ts)||0)<=lastPochon)return;sums[x.stage]+=Number(x.qty)||0;cnt[x.stage]++});
  for(const i of [0,2]){$('s'+i).textContent=fmt(sums[i]);$('s'+i+'sub').textContent=cnt[i]+' saisie(s)'+(i===0?' depuis les derniers pochons':'')}
- const list=data.filter(x=>filter==='all'||String(x.stage)===filter).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+ rebuildPersonOptions();renderRank();
+ const list=data.filter(x=>(filter==='all'||String(x.stage)===filter)&&(fDrug==='all'||x.drug===fDrug)&&(fPerson==='all'||personNames(x).includes(fPerson))&&inPeriod(x,fPeriod)).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const tot=list.reduce((a,x)=>a+(Number(x.qty)||0),0);
+ $('fSummary').textContent=list.length+' saisie(s) — quantité totale : '+fmt(tot);
  $('entries').innerHTML=list.length?list.map(x=>{
   const d=new Date((x.date||'')+'T'+(x.time||'00:00'));
   const when=isNaN(d)?'':d.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
-  const del=pendingDel===x.id
+  const tag=`<span class="tag t${x.stage}">${esc(names[x.stage]||'')}</span>`;
+  if(editId===x.id){
+   const opts=['<option value="">—</option>'].concat((DRUGS.includes(x.drug)||!x.drug?DRUGS:[x.drug,...DRUGS]).map(n=>`<option${n===x.drug?' selected':''}>${esc(n)}</option>`)).join('');
+   return `<article class="entry"><div class="entrytop"><span>${esc(when)} ${tag}</span></div><div class="editgrid"><div><label>Quantité</label><input type="number" min="0" step="any" id="eQty" value="${esc(x.qty)}"></div><div><label>Drogue</label><select id="eDrug">${opts}</select></div><div class="wide"><label>Personnes</label><input id="ePeople" maxlength="120" value="${esc(x.people||'')}"></div></div><div class="row" style="margin-top:12px"><button class="primary" style="margin:0" data-save="${esc(x.id)}">Enregistrer</button><button class="secondary" data-canceledit="1">Annuler</button></div></article>`;
+  }
+  const actions=pendingDel===x.id
    ?`<span><button class="delete" data-confirm="${esc(x.id)}">Confirmer la suppression</button> · <button class="delete" data-cancel="1">Annuler</button></span>`
-   :`<button class="delete" data-del="${esc(x.id)}">Supprimer</button>`;
-  return `<article class="entry"><div class="entrytop"><span>${esc(when)} <span class="tag t${x.stage}">${esc(names[x.stage]||'')}</span></span>${del}</div><strong>${esc(fmt(x.qty))} — ${esc(names[x.stage]||'')}</strong><small>par ${esc(x.who||'?')}${[x.people,x.drug].filter(Boolean).length?' ('+[x.people,x.drug].filter(Boolean).map(esc).join(' · ')+')':''}</small></article>`}).join('')
+   :`<span><button class="editbtn" data-edit="${esc(x.id)}">Modifier</button> · <button class="delete" data-del="${esc(x.id)}">Supprimer</button></span>`;
+  const extra=[x.people,x.drug].filter(Boolean);
+  return `<article class="entry"><div class="entrytop"><span>${esc(when)} ${tag}</span>${actions}</div><strong>${esc(fmt(x.qty))} — ${esc(names[x.stage]||'')}</strong><small>par ${esc(x.who||'?')}${extra.length?' ('+extra.map(esc).join(' · ')+')':''}</small></article>`}).join('')
   :'<p class="empty">Aucune saisie pour le moment.</p>';
 }
+function personNames(x){return [x.who,...String(x.people||'').split(',')].map(t=>String(t||'').trim()).filter(Boolean)}
+function inPeriod(x,p){
+ if(p==='all')return true;const ts=Number(x.ts)||0;
+ if(p==='today'){const d=new Date();d.setHours(0,0,0,0);return ts>=d.getTime()}
+ return ts>=Date.now()-Number(p)*86400000;
+}
+function rebuildPersonOptions(){
+ const set=new Set();data.forEach(x=>personNames(x).forEach(n=>set.add(n)));
+ const arr=[...set].sort((a,b)=>a.localeCompare(b,'fr'));const key=arr.join('|');
+ if(key===personKey)return;personKey=key;
+ const sel=$('fPerson');
+ sel.innerHTML='<option value="all">Toutes</option>'+arr.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+ if(!set.has(fPerson))fPerson='all';sel.value=fPerson;
+}
+function renderRank(){
+ const rows={};
+ data.forEach(x=>{if(x.stage!==0&&x.stage!==2)return;if(!inPeriod(x,rankPeriod))return;
+  const n=String(x.who||'?').trim()||'?';rows[n]=rows[n]||{p:0,k:0};
+  if(x.stage===0)rows[n].p+=Number(x.qty)||0;else rows[n].k+=Number(x.qty)||0});
+ const arr=Object.entries(rows).sort((a,b)=>(b[1].p+b[1].k)-(a[1].p+a[1].k));
+ const box=$('rankList');box.textContent='';
+ if(!arr.length){box.textContent='Aucune saisie sur cette période.';return}
+ arr.forEach(([n,v],i)=>{const d=document.createElement('div');d.className='rankrow';
+  d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+n+' — '+fmt(v.p+v.k)+' (Plantation '+fmt(v.p)+' · Pochons '+fmt(v.k)+')';box.appendChild(d)});
+}
+$('fDrug').onchange=e=>{fDrug=e.target.value;render()};
+$('fPerson').onchange=e=>{fPerson=e.target.value;render()};
+$('fPeriod').onchange=e=>{fPeriod=e.target.value;render()};
 
 /* ---------- interface ---------- */
 $('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stage=Number(b.dataset.stage);document.querySelectorAll('#stages button').forEach(x=>x.classList.toggle('active',x===b))});
@@ -174,15 +236,15 @@ $('form').onsubmit=async e=>{
  e.preventDefault();
  if(!me){flash($('msg'),'Mets-toi d’abord en ligne.',true);return}
  const who=me;
- const entry={stage,qty:Number($('qty').value),drug:$('drug').value.trim(),people:$('people').value.trim(),who};
+ const entry={stage,qty:Number($('qty').value),drug:$('drug').value,people:[...document.querySelectorAll('#peopleBox input:checked')].map(i=>i.value).join(', '),who};
  $('submit').disabled=true;
  try{
   const r=await fetch(API,{method:'POST',headers:{...baseH(),Prefer:'return=minimal'},body:JSON.stringify(entry)});
   if(r.status===401&&token){logout('Session expirée, reconnecte-toi.');$('submit').disabled=false;return}
   if(!r.ok)throw new Error(r.status);
-  $('form').reset();
+  $('form').reset();peopleSel=new Set([me]);buildPeople(lastOnline);
   flash($('msg'),'✔ Saisie enregistrée ('+names[stage]+', '+fmt(entry.qty)+').');
-  if(token)load();refreshPochons();
+  if(token)load();refreshPochons();refreshRank();
  }catch(err){flash($('msg'),'Enregistrement impossible. Réessaie dans un instant.',true)}
  $('submit').disabled=false;
 };
@@ -190,7 +252,21 @@ $('form').onsubmit=async e=>{
 /* ---------- admin : suppression + export ---------- */
 $('entries').onclick=async e=>{
  const del=e.target.closest('[data-del]'),conf=e.target.closest('[data-confirm]'),canc=e.target.closest('[data-cancel]');
- if(del){pendingDel=del.dataset.del;clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{pendingDel=null;render()},6000);render()}
+ const edt=e.target.closest('[data-edit]'),sav=e.target.closest('[data-save]'),cEd=e.target.closest('[data-canceledit]');
+ if(edt){editId=edt.dataset.edit;render()}
+ else if(cEd){editId=null;render()}
+ else if(sav){
+  const id=sav.dataset.save,q=Number($('eQty').value);
+  if(!(q>=0)){flash($('msg2'),'Quantité invalide.',true);return}
+  try{
+   const r=await fetch(API+'?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{...baseH(),Prefer:'return=representation'},body:JSON.stringify({qty:q,drug:$('eDrug').value||null,people:$('ePeople').value.trim()})});
+   if(r.status===401){logout('Session expirée, reconnecte-toi.');return}
+   const out=r.ok?await r.json():[];
+   if(!r.ok||!out.length)throw new Error('refused');
+   editId=null;flash($('msg2'),'Saisie modifiée.');await load();
+  }catch(err){flash($('msg2'),'Modification refusée : lance le SQL de mise à jour dans Supabase.',true)}
+ }
+ else if(del){pendingDel=del.dataset.del;clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{pendingDel=null;render()},6000);render()}
  else if(canc){pendingDel=null;render()}
  else if(conf){
   const id=conf.dataset.confirm;pendingDel=null;
@@ -220,11 +296,22 @@ async function ping(){
  if(!n||document.hidden)return;
  try{await rpc('ping',{p_name:n})}catch(_){}
 }
+let peopleSel=new Set();
+function buildPeople(list){
+ const box=$('peopleBox');box.textContent='';
+ if(!me)return;
+ [...new Set([me,...list])].forEach(n=>{
+  const l=document.createElement('label'),c=document.createElement('input');
+  c.type='checkbox';c.value=n;c.checked=peopleSel.has(n);
+  c.onchange=()=>{c.checked?peopleSel.add(n):peopleSel.delete(n)};
+  l.appendChild(c);l.appendChild(document.createTextNode(n));box.appendChild(l);
+ });
+}
 async function refreshOnline(){
  try{
   const r=await rpc('online_names');
   if(!r.ok)throw new Error(r.status);
-  const list=await r.json();
+  const list=await r.json();lastOnline=list;buildPeople(list);
   const box=$('online');box.textContent='';
   if(!list.length){box.textContent='Personne en ligne pour le moment.';return}
   const b=document.createElement('b');b.textContent='En ligne ('+list.length+') : ';box.appendChild(b);
@@ -236,10 +323,11 @@ $('joinForm').onsubmit=async e=>{
  const n=$('joinName').value.trim();
  if(!n){flash($('joinMsg'),'Écris ton nom.',true);return}
  me=n;try{localStorage.setItem('carnetRP_who',n)}catch(_){}
+ peopleSel=new Set([me]);buildPeople(lastOnline);
  flash($('joinMsg'),'');refreshView();await ping();refreshOnline();
 };
 $('leaveBtn').onclick=async()=>{
- const n=me;me=null;refreshView();
+ const n=me;me=null;peopleSel=new Set();buildPeople([]);refreshView();
  try{await rpc('leave',{p_name:n})}catch(_){}
  refreshOnline();
 };
@@ -253,7 +341,18 @@ async function refreshPochons(){
   $('pubSub').textContent=Number(row&&row.nb||0)+' saisie(s)';
  }catch(_){}
 }
-async function presenceTick(){await ping();refreshOnline();refreshPochons()}
+async function refreshRank(){
+ if(token)return;
+ try{
+  const r=await rpc('classement');
+  if(!r.ok)throw new Error(r.status);
+  const arr=await r.json();const box=$('pubRankList');box.textContent='';
+  if(!arr.length){box.textContent='Pas encore de saisie cette semaine.';return}
+  arr.slice(0,5).forEach((x,i)=>{const d=document.createElement('div');d.className='rankrow';
+   d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+x.name+' — '+fmt(Number(x.plantation)+Number(x.pochons))+' (Plantation '+fmt(x.plantation)+' · Pochons '+fmt(x.pochons)+')';box.appendChild(d)});
+ }catch(_){$('pubRankList').textContent=''}
+}
+async function presenceTick(){await ping();refreshOnline();refreshPochons();refreshRank()}
 presenceTick();setInterval(presenceTick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)presenceTick()});
 </script></body></html>
