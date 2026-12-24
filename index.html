@@ -36,6 +36,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 .editgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .editbtn{color:var(--green);text-decoration:underline;border:0;background:none;cursor:pointer;font:inherit;font-size:13px}
 @media(max-width:620px){.fgrid,.editgrid{grid-template-columns:1fr}}
+.wtot{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.sumbox{white-space:pre-wrap;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:12px;font-size:14px}
+.dtable{width:100%;border-collapse:collapse;font-size:14px}.dtable th,.dtable td{padding:7px 6px;border-top:1px solid var(--line);text-align:right}.dtable th:first-child,.dtable td:first-child{text-align:left}.dtable th{color:var(--muted);font-weight:600;border-top:0}
 </style></head>
 <body>
 <header><h1>Gestion drogue</h1><p id="subtitle">Remplis ta saisie, on voit tout ce que tu écris.</p><span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Saisie</span></span><div class="online" id="online" aria-live="polite"></div><div class="msg" id="meBar" hidden style="margin-top:8px">Connecté en tant que <b id="meName"></b> · <button class="link" id="leaveBtn" type="button">Me déconnecter</button></div></header>
@@ -57,7 +61,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
  <div class="stat"><div class="num" id="s0">0</div><div class="label">Plantation</div><div class="sub" id="s0sub">0 saisie(s)</div></div>
  <div class="stat"><div class="num" id="s2">0</div><div class="label">Pochons</div><div class="sub" id="s2sub">0 saisie(s)</div></div>
 </section>
-<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button><button class="tab" data-tab="rank">Classement</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="saisie">Saisir</button><button class="tab" data-tab="journal">Journal</button><button class="tab" data-tab="rank">Classement</button><button class="tab" data-tab="week">Semaine</button></nav>
 </div>
 
 <!-- ======== TOTAL POCHONS (visible par tous les non-admin) ======== -->
@@ -65,6 +69,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
 
 <!-- ======== CLASSEMENT DE LA SEMAINE (non-admin) ======== -->
 <section id="pubRank" class="card" style="padding:16px 20px"><h2 style="font-size:18px;margin:0 0 10px">Classement de la semaine</h2><div id="pubRankList" class="msg" style="margin:0">Chargement…</div></section>
+
+<!-- ======== SEMAINE : totaux, graphique par jour, résumé ======== -->
+<section id="weekCard" class="card" hidden>
+<h2>Semaine en cours</h2>
+<div class="wtot"><div><div class="num" id="wPlant">0</div><div class="label">Plantation</div></div><div><div class="num" id="wPoch">0</div><div class="label">Pochons</div></div></div>
+<div class="legend"><span><i style="background:var(--green)"></i>Plantation</span><span><i style="background:var(--blue)"></i>Pochons</span></div>
+<div id="wChart" style="overflow-x:auto"></div>
+<h2 style="font-size:17px;margin:18px 0 8px">Par drogue</h2><div id="wDrugs"></div>
+<h2 style="font-size:17px;margin:18px 0 8px">Résumé de la semaine</h2><div id="wSummary" class="sumbox">Chargement…</div>
+<button class="secondary" id="wCopy" type="button" style="margin-top:10px">Copier le résumé</button><div class="msg" id="wMsg" role="status"></div>
+</section>
 
 <!-- ======== MISE EN LIGNE ======== -->
 <section id="joinView" class="card"><h2>Se mettre en ligne</h2>
@@ -144,6 +159,7 @@ function refreshView(){
  show('pubStat',!adminOn&&!loginOpen);
  show('pubRank',!adminOn&&!loginOpen);
  show('rankView',adminOn&&!loginOpen&&curTab==='rank');
+ show('weekCard',!loginOpen&&(!adminOn||curTab==='week'));
 }
 function logout(msg){token=null;data=[];try{sessionStorage.removeItem('carnetToken')}catch(_){}applyMode();if(msg)flash($('msg'),msg,true)}
 
@@ -244,7 +260,7 @@ $('form').onsubmit=async e=>{
   if(!r.ok)throw new Error(r.status);
   $('form').reset();peopleSel=new Set([me]);buildPeople(lastOnline);
   flash($('msg'),'✔ Saisie enregistrée ('+names[stage]+', '+fmt(entry.qty)+').');
-  if(token)load();refreshPochons();refreshRank();
+  if(token)load();refreshPochons();refreshRank();refreshWeek();
  }catch(err){flash($('msg'),'Enregistrement impossible. Réessaie dans un instant.',true)}
  $('submit').disabled=false;
 };
@@ -352,7 +368,72 @@ async function refreshRank(){
    d.textContent=(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+x.name+' — '+fmt(Number(x.plantation)+Number(x.pochons))+' (Plantation '+fmt(x.plantation)+' · Pochons '+fmt(x.pochons)+')';box.appendChild(d)});
  }catch(_){$('pubRankList').textContent=''}
 }
-async function presenceTick(){await ping();refreshOnline();refreshPochons();refreshRank()}
+let weekRows=[],weekRank=[];
+async function refreshWeek(){
+ try{
+  const [a,b]=await Promise.all([rpc('resume_semaine'),rpc('classement')]);
+  if(!a.ok)throw new Error(a.status);
+  weekRows=await a.json();weekRank=b.ok?await b.json():[];renderWeek();
+ }catch(_){$('wSummary').textContent='Résumé indisponible pour le moment.'}
+}
+function weekDays(){
+ const t=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}).split('-').map(Number);
+ const out=[];
+ for(let i=6;i>=0;i--){const dt=new Date(Date.UTC(t[0],t[1]-1,t[2]-i,12));
+  out.push({key:dt.toISOString().slice(0,10),label:dt.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',timeZone:'UTC'}),p:0,k:0})}
+ return out;
+}
+let weekSummaryText='';
+function renderWeek(){
+ const days=weekDays(),idx={};days.forEach(d=>idx[d.key]=d);
+ const drugs={};let tp=0,tk=0;
+ weekRows.forEach(r=>{const q=Number(r.qty)||0,st=Number(r.stage),dr=r.drug||'Autre';
+  const d=idx[r.jour];if(!d)return;
+  drugs[dr]=drugs[dr]||{p:0,k:0};
+  if(st===0){d.p+=q;drugs[dr].p+=q;tp+=q}else if(st===2){d.k+=q;drugs[dr].k+=q;tk+=q}});
+ $('wPlant').textContent=fmt(tp);$('wPoch').textContent=fmt(tk);
+ // graphique
+ const max=Math.max(0,...days.map(d=>Math.max(d.p,d.k)));
+ if(!max){$('wChart').innerHTML='<p class="empty">Pas encore de saisie cette semaine.</p>'}
+ else{
+  const W=640,H=250,L=10,R=10,T=26,B=44,cw=(W-L-R)/7,bw=Math.min(26,cw/2-5),ch=H-T-B;
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:420px;max-width:100%" role="img" aria-label="Quantités par jour">`;
+  g+=`<line x1="${L}" y1="${T+ch}" x2="${W-R}" y2="${T+ch}" style="stroke:var(--line)"/>`;
+  days.forEach((d,i)=>{
+   const cx=L+cw*i+cw/2;
+   [[d.p,'var(--green)',-bw-1],[d.k,'var(--blue)',1]].forEach(([v,c,off])=>{
+    const h=v/max*ch;
+    g+=`<rect x="${cx+off}" y="${T+ch-h}" width="${bw}" height="${h}" rx="3" style="fill:${c}"/>`;
+    if(v>0)g+=`<text x="${cx+off+bw/2}" y="${T+ch-h-5}" text-anchor="middle" font-size="11" style="fill:var(--ink)">${esc(fmt(v))}</text>`;
+   });
+   g+=`<text x="${cx}" y="${T+ch+18}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${esc(d.label)}</text>`;
+  });
+  $('wChart').innerHTML=g+'</svg>';
+ }
+ // par drogue
+ const names2=[...DRUGS,...Object.keys(drugs).filter(n=>!DRUGS.includes(n))];
+ $('wDrugs').innerHTML='<table class="dtable"><tr><th>Drogue</th><th>Plantation</th><th>Pochons</th></tr>'+names2.map(n=>{const v=drugs[n]||{p:0,k:0};return `<tr><td>${esc(n)}</td><td>${esc(fmt(v.p))}</td><td>${esc(fmt(v.k))}</td></tr>`}).join('')+'</table>';
+ // résumé
+ const best=days.slice().sort((a,b)=>(b.p+b.k)-(a.p+a.k))[0];
+ const topDrug=Object.entries(drugs).sort((a,b)=>(b[1].p+b[1].k)-(a[1].p+a[1].k))[0];
+ const topP=weekRank[0];
+ const fr=k=>k.split('-').reverse().slice(0,2).join('/');
+ const lines=['Résumé de la semaine ('+fr(days[0].key)+' au '+fr(days[6].key)+')'];
+ if(!tp&&!tk)lines.push('Aucune saisie cette semaine.');
+ else{
+  lines.push('Plantation : '+fmt(tp)+' · Pochons : '+fmt(tk));
+  if(best&&(best.p+best.k)>0)lines.push('Meilleur jour : '+best.label+' ('+fmt(best.p+best.k)+')');
+  if(topDrug)lines.push('Drogue n°1 : '+topDrug[0]+' ('+fmt(topDrug[1].p+topDrug[1].k)+')');
+  if(topP)lines.push('Meilleure personne : '+topP.name+' ('+fmt(Number(topP.plantation)+Number(topP.pochons))+')');
+ }
+ weekSummaryText=lines.join('\n');$('wSummary').textContent=weekSummaryText;
+}
+$('wCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(weekSummaryText)}
+ catch(_){const t=document.createElement('textarea');t.value=weekSummaryText;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(__){}t.remove()}
+ flash($('wMsg'),'Résumé copié ✔')
+};
+async function presenceTick(){await ping();refreshOnline();refreshPochons();refreshRank();refreshWeek()}
 presenceTick();setInterval(presenceTick,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)presenceTick()});
 </script></body></html>
